@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>OP排版助手</title>
+  <link rel="icon" href="icons/op-32.png">
+  <link rel="stylesheet" href="studio.css">
+  <script src="templates.js" defer></script>
+  <script src="studio.js" defer></script>
+</head>
+<body>
+  <header class="masthead">
+    <div class="brand"><img class="mark" src="icons/op-48.png" alt=""><h1>OP排版助手</h1></div>
+    <button id="open-tab" class="quiet" type="button">独立标签页</button>
+  </header>
+  <p id="apply-status" class="apply-status" role="status">选中公众号正文，再点击任意模板应用。</p>
+  <main>
+    <section aria-labelledby="library-title">
+      <div class="heading"><h2 id="library-title">模板库</h2><span id="count"></span></div>
+      <input id="search" type="search" placeholder="搜索模板" aria-label="搜索模板">
+      <nav id="filters" aria-label="模板分类"></nav>
+      <div id="catalog" class="catalog"></div>
+    </section>
+    <section class="workbench" aria-labelledby="preview-title">
+      <div class="heading"><h2 id="preview-title">实时预览</h2><span id="selection"></span></div>
+      <div class="main-actions">
+        <button id="apply-preview" class="primary" type="button">应用到选区</button>
+        <button id="copy-preview" type="button">复制版式</button>
+      </div>
+      <p id="status" role="status" aria-live="polite"></p>
+      <div id="preview" class="preview" role="button" tabindex="0" aria-label="将预览样式应用到公众号正文选区"></div>
+      <details>
+        <summary>编辑文字与色彩</summary>
+        <form id="editor"></form>
+      </details>
+      <div class="actions">
+        <button id="save" type="button">保存为我的模板</button>
+        <button id="reset" type="button">恢复初始内容</button>
+        <button id="remove" type="button" hidden>删除我的模板</button>
+        <button id="delete-heading" class="danger" type="button" title="先点击正文中的标题或空框">删除点中的标题或空框</button>
+      </div>
+    </section>
+    <footer>
+      <button id="export" type="button">导出我的模板</button>
+      <button id="import" type="button">导入模板</button>
+      <input id="file" type="file" accept=".json,application/json" hidden>
+    </footer>
+  </main>
+</body>
+</html>
