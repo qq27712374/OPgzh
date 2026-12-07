@@ -1,0 +1,59 @@
+{
+  "manifest_version": 3,
+  "name": "OP排版助手",
+  "description": "免费的公众号排版工具，支持样式采集、模板预览与富文本排版。",
+  "version": "1.9.3",
+  "minimum_chrome_version": "116",
+  "permissions": [
+    "sidePanel",
+    "storage",
+    "clipboardWrite",
+    "activeTab",
+    "scripting"
+  ],
+  "background": {
+    "service_worker": "background.js"
+  },
+  "icons": {
+    "16": "icons/op-16.png",
+    "32": "icons/op-32.png",
+    "48": "icons/op-48.png",
+    "128": "icons/op-128.png"
+  },
+  "action": {
+    "default_title": "打开 OP排版助手",
+    "default_icon": {
+      "16": "icons/op-16.png",
+      "32": "icons/op-32.png",
+      "48": "icons/op-48.png"
+    }
+  },
+  "side_panel": {
+    "default_path": "index.html"
+  },
+  "web_accessible_resources": [
+    {
+      "resources": [
+        "icons/op-32.png"
+      ],
+      "matches": [
+        "https://mp.weixin.qq.com/*"
+      ]
+    }
+  ],
+  "content_scripts": [
+    {
+      "matches": [
+        "https://mp.weixin.qq.com/*"
+      ],
+      "all_frames": true,
+      "match_about_blank": true,
+      "js": [
+        "templates.js",
+        "wechat-dock.js",
+        "wechat.js"
+      ],
+      "run_at": "document_idle"
+    }
+  ]
+}

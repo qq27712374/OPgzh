@@ -232,32 +232,38 @@ function fillCapture(style,text,name){
   byId("capture-size").value=style.fontSize||20;byId("capture-padding").value=style.paddingX??10;byId("capture-border").value=style.borderWidth??1;
   byId("capture-align").value=style.align||"center";byId("capture-weight").value=style.weight||"bold";renderCapturePreview();
 }
+function readPageSelectionStyle(){
+  const selection=window.getSelection();if(!selection?.rangeCount||selection.isCollapsed)return null;
+  const text=selection.toString().trim();if(!text)return null;
+  const range=selection.getRangeAt(0),start=range.startContainer.nodeType===Node.ELEMENT_NODE?range.startContainer:range.startContainer.parentElement;
+  const path=[];for(let node=start;node&&node!==document.body;node=node.parentElement)path.push(node);
+  const styles=path.map(node=>getComputedStyle(node));
+  const hex=value=>{const m=value.match(/[\d.]+/g);if(!m||m.length<3)return null;return "#"+m.slice(0,3).map(x=>Math.max(0,Math.min(255,Math.round(Number(x)))).toString(16).padStart(2,"0")).join("");};
+  const color=hex(getComputedStyle(start||range.commonAncestorContainer.parentElement).color)||"#263642";
+  const paperValue=styles.map(style=>style.backgroundColor).find(value=>value&&!/rgba\(\s*\d+\s*,\s*\d+\s*,\s*\d+\s*,\s*0(?:\.0+)?\s*\)/.test(value))||"rgb(255, 255, 255)";
+  const borderStyle=styles.find(style=>parseFloat(style.borderTopWidth)>0&&style.borderTopStyle!=="none");
+  const font=styles[0]||getComputedStyle(start),block=styles.find(style=>style.display==="block"||style.display==="flex"||style.display==="grid")||styles.at(-1)||font;
+  return {text:text.slice(0,160),ink:color,paper:hex(paperValue)||"#ffffff",accent:borderStyle?hex(borderStyle.borderTopColor)||color:color,
+    fontSize:Math.max(12,Math.min(40,parseFloat(font.fontSize)||20)),
+    paddingX:Math.max(0,Math.min(36,parseFloat(styles.find(style=>parseFloat(style.paddingLeft)>0)?.paddingLeft)||10)),
+    borderWidth:Math.max(0,Math.min(8,parseFloat(borderStyle?.borderTopWidth)||0)),weight:parseInt(font.fontWeight,10)>=600?"bold":"normal",
+    italic:font.fontStyle==="italic",lineHeight:parseFloat(font.lineHeight)/Math.max(1,parseFloat(font.fontSize)),
+    align:["left","center","right"].includes(block.textAlign)?block.textAlign:"left"};
+}
 async function readSelectionStyle(){
   const statusLine=byId("web-capture-status");
   try{
     const [tab]=await chrome.tabs.query({active:true,lastFocusedWindow:true});if(tab?.id==null)throw Error("没有可读取的当前网页");
-    const frames=await chrome.scripting.executeScript({target:{tabId:tab.id,allFrames:true},func:()=>{
-      const selection=window.getSelection();if(!selection?.rangeCount||selection.isCollapsed)return null;
-      const text=selection.toString().trim();if(!text)return null;
-      const range=selection.getRangeAt(0);const start=range.startContainer.nodeType===Node.ELEMENT_NODE?range.startContainer:range.startContainer.parentElement;
-      const path=[];for(let node=start;node&&node!==document.body;node=node.parentElement)path.push(node);
-      const styles=path.map(node=>getComputedStyle(node));
-      const hex=value=>{const m=value.match(/[\d.]+/g);if(!m||m.length<3)return null;return "#"+m.slice(0,3).map(x=>Math.max(0,Math.min(255,Math.round(Number(x)))).toString(16).padStart(2,"0")).join("");};
-      const color=hex(getComputedStyle(start||range.commonAncestorContainer.parentElement).color)||"#263642";
-      const paperValue=styles.map(style=>style.backgroundColor).find(value=>value&&!/rgba\(\s*\d+\s*,\s*\d+\s*,\s*\d+\s*,\s*0(?:\.0+)?\s*\)/.test(value))||"rgb(255, 255, 255)";
-      const borderStyle=styles.find(style=>parseFloat(style.borderTopWidth)>0&&style.borderTopStyle!=="none");
-      const font=styles[0],block=styles.find(style=>style.display==="block"||style.display==="flex"||style.display==="grid")||styles.at(-1)||font;
-      return {text:text.slice(0,160),ink:color,paper:hex(paperValue)||"#ffffff",accent:borderStyle?hex(borderStyle.borderTopColor)||color:color,
-        fontSize:Math.max(12,Math.min(40,parseFloat(font.fontSize)||20)),
-        paddingX:Math.max(0,Math.min(36,parseFloat(styles.find(style=>parseFloat(style.paddingLeft)>0)?.paddingLeft)||10)),
-        borderWidth:Math.max(0,Math.min(8,parseFloat(borderStyle?.borderTopWidth)||0)),weight:parseInt(font.fontWeight,10)>=600?"bold":"normal",
-        italic:font.fontStyle==="italic",lineHeight:parseFloat(font.lineHeight)/Math.max(1,parseFloat(font.fontSize)),
-        align:["left","center","right"].includes(block.textAlign)?block.textAlign:"left"};
-    }});
-    const snapshot=frames.map(frame=>frame.result).find(result=>result?.text);if(!snapshot)throw Error("没有检测到选中文字。请先在网页中划选标题，再回来读取。");
+    let snapshot=null,mainFrameError=null;
+    try{const [frame]=await chrome.scripting.executeScript({target:{tabId:tab.id},func:readPageSelectionStyle});snapshot=frame?.result||null;}catch(error){mainFrameError=error;}
+    if(!snapshot?.text){const routed=await chrome.runtime.sendMessage({type:"editorial-read-selection-style"}).catch(()=>null);snapshot=routed?.snapshot||null;}
+    if(!snapshot?.text){
+      if(mainFrameError)throw Error("Chrome 未授予当前页面的临时读取权限。请在当前网页点击浏览器工具栏中的 OP排版助手图标后再试；无需开启所有网站权限。");
+      throw Error("没有检测到选中文字。若文字位于公众号编辑器中，请重新划选后读取；其他网页请选中页面主内容中的文字。");
+    }
     fillCapture(snapshot,snapshot.text,"网页采集·"+snapshot.text.slice(0,10));
     captureMessage(statusLine,"已读取「"+snapshot.text.slice(0,22)+(snapshot.text.length>22?"…":"")+"」的显示样式。可改色和字号后保存。","success");
-  }catch(error){captureMessage(statusLine,error.message||"读取失败。请确认已选中文字并允许本扩展读取当前标签页。","notice");}
+  }catch(error){captureMessage(statusLine,error.message||"读取失败。请先选中文字，再从浏览器工具栏打开 OP排版助手后重试。","notice");}
 }
 function drawCrop(){
   const canvas=byId("crop-canvas");if(!captureImage||!canvas.width)return;const ctx=canvas.getContext("2d");

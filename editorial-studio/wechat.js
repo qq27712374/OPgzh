@@ -58,6 +58,35 @@ function trackSelection() {
   captured = range.cloneRange();
   if (!range.collapsed || deleteTarget) registerFrame();
 }
+function selectionStyleSnapshot() {
+  const selection = document.getSelection();
+  const range = selection?.rangeCount && !selection.isCollapsed ? selection.getRangeAt(0) :
+    captured && !captured.collapsed ? captured : null;
+  if (!range) return null;
+  const text = range.toString().trim();
+  if (!text) return null;
+  const start = range.startContainer.nodeType === Node.ELEMENT_NODE ? range.startContainer : range.startContainer.parentElement;
+  const path = [];
+  for (let node = start; node && node !== document.body; node = node.parentElement) path.push(node);
+  const styles = path.map(node => getComputedStyle(node));
+  const hex = value => {
+    const match = value.match(/[\d.]+/g);
+    if (!match || match.length < 3) return null;
+    return "#" + match.slice(0,3).map(item => Math.max(0,Math.min(255,Math.round(Number(item)))).toString(16).padStart(2,"0")).join("");
+  };
+  const font = styles[0] || getComputedStyle(start);
+  const color = hex(font.color) || "#263642";
+  const paperValue = styles.map(style => style.backgroundColor)
+    .find(value => value && !/rgba\(\s*\d+\s*,\s*\d+\s*,\s*\d+\s*,\s*0(?:\.0+)?\s*\)/.test(value)) || "rgb(255, 255, 255)";
+  const border = styles.find(style => parseFloat(style.borderTopWidth) > 0 && style.borderTopStyle !== "none");
+  const block = styles.find(style => ["block","flex","grid"].includes(style.display)) || styles.at(-1) || font;
+  return {text:text.slice(0,160),ink:color,paper:hex(paperValue) || "#ffffff",accent:border ? hex(border.borderTopColor) || color : color,
+    fontSize:Math.max(12,Math.min(40,parseFloat(font.fontSize) || 20)),
+    paddingX:Math.max(0,Math.min(36,parseFloat(styles.find(style => parseFloat(style.paddingLeft) > 0)?.paddingLeft) || 10)),
+    borderWidth:Math.max(0,Math.min(8,parseFloat(border?.borderTopWidth) || 0)),weight:parseInt(font.fontWeight,10) >= 600 ? "bold" : "normal",
+    italic:font.fontStyle === "italic",lineHeight:parseFloat(font.lineHeight) / Math.max(1,parseFloat(font.fontSize)),
+    align:["left","center","right"].includes(block.textAlign) ? block.textAlign : "left"};
+}
 function registerFrame() {
   void editorExtensionCall(() => chrome.runtime.sendMessage({type:"editorial-selection"}));
 }
@@ -532,6 +561,10 @@ document.addEventListener("pointerdown",event => {
 },editorEvents);
 void editorExtensionCall(() => chrome.runtime.onMessage.addListener((request,_sender,respond) => {
   if (editorSession.signal.aborted) return;
+  if (request?.type === "editorial-read-selection-style") {
+    respond({snapshot:selectionStyleSnapshot()});
+    return;
+  }
   if (["editorial-adjust-heading","editorial-trim-heading","editorial-heading-caret"].includes(request?.type)) {
     const result = editHeading(request);
     if (result) respond(result);

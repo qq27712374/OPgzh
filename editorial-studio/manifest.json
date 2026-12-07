@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "OP排版助手",
   "description": "免费的公众号排版工具，支持样式采集、模板预览与富文本排版。",
-  "version": "1.9.2",
+  "version": "1.9.3",
   "minimum_chrome_version": "116",
   "permissions": [
     "sidePanel",

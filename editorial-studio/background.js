@@ -7,6 +7,18 @@ chrome.runtime.onMessage.addListener((request,sender,respond) => {
   }
   const library = sender.url?.split(/[?#]/,1)[0] === chrome.runtime.getURL("index.html");
   const dock = sender.frameId === 0 && sender.tab?.id != null && sender.origin === "https://mp.weixin.qq.com";
+  if (request?.type === "editorial-read-selection-style" && sender.id === chrome.runtime.id && library) {
+    (async () => {
+      const [tab] = await chrome.tabs.query({active:true,lastFocusedWindow:true});
+      if (tab?.id == null) return {snapshot:null};
+      const key = `editor-frame-${tab.id}`;
+      const frames = await chrome.storage.session.get(key);
+      if (frames[key] == null) return {snapshot:null};
+      const result = await chrome.tabs.sendMessage(tab.id,{type:"editorial-read-selection-style"},{frameId:frames[key]}).catch(() => null);
+      return {snapshot:result?.snapshot?.text ? result.snapshot : null};
+    })().then(respond,() => respond({snapshot:null}));
+    return true;
+  }
   const actions = {"editorial-apply":"editorial-apply-selection","editorial-remove":"editorial-remove-heading",
     "editorial-spacing":"editorial-adjust-heading","editorial-trim":"editorial-trim-heading","editorial-caret":"editorial-heading-caret"};
   if (Object.hasOwn(actions,request?.type) && sender.id === chrome.runtime.id && (library || dock)) {
