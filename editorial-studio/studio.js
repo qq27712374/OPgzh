@@ -272,7 +272,7 @@ async function loadCaptureImage(file){
     if(!file||!/^image\/(png|jpeg|webp)$/.test(file.type))throw Error("请选择 PNG、JPG 或 WebP 图片。");if(file.size>12*1024*1024)throw Error("截图需小于 12 MB。");
     const url=URL.createObjectURL(file),image=new Image();
     image.onload=()=>{URL.revokeObjectURL(url);if(image.naturalWidth*image.naturalHeight>30000000){captureMessage(statusLine,"截图像素过多，请先缩小到 3000 万像素以内。","notice");return;}const scale=Math.min(1,1500/image.naturalWidth,1000/image.naturalHeight),canvas=byId("crop-canvas");
-      canvas.width=Math.round(image.naturalWidth*scale);canvas.height=Math.round(image.naturalHeight*scale);captureImage=image;captureImageScale=scale;cropBox={x:0,y:0,width:canvas.width,height:canvas.height};
+      canvas.width=Math.round(image.naturalWidth*scale);canvas.height=Math.round(image.naturalHeight*scale);captureImage=image;captureImageScale=scale;cropBox=null;
       byId("crop-stage").hidden=false;byId("analyze-crop").hidden=false;drawCrop();captureMessage(statusLine,"截图已载入。拖动框选一个样式区域，再分析。","success");};
     image.onerror=()=>{URL.revokeObjectURL(url);captureMessage(statusLine,"图片无法读取，请换一张 PNG、JPG 或 WebP。","notice");};image.src=url;
   }catch(error){captureMessage(statusLine,error.message,"notice");}
