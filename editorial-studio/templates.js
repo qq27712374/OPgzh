@@ -114,24 +114,14 @@ function renderHeading(t, content, inline, spacing) {
     return `<span data-editorial-heading="${t.design}" style="display:inline-block;vertical-align:middle;box-sizing:border-box;max-width:100%;margin:${margin};white-space:normal;overflow-wrap:anywhere;word-break:break-word;font:800 20px/1.48 -apple-system,BlinkMacSystemFont,Microsoft YaHei,sans-serif;color:${t.ink};background-color:${t.paper};${editorialHeadingStyles[t.design](t)}">${content}</span>`;
   }
   const frame = `display:inline-block;box-sizing:border-box;max-width:100%;min-width:0;vertical-align:middle;text-align:center;white-space:normal;overflow-wrap:anywhere;word-break:break-word;color:${t.ink};font-size:${t.design === "corner" ? 18 : 22}px;font-weight:800;line-height:1.4;font-family:-apple-system,BlinkMacSystemFont,Microsoft YaHei,sans-serif;`;
-  const solid = color => `linear-gradient(${color},${color})`;
-  function layers(paints) {
-    return "background-image:" + paints.map(([paint]) => paint).join(",") +
-      ";background-position:" + paints.map(([,position]) => position).join(",") +
-      ";background-size:" + paints.map(([,,size]) => size).join(",") + ";";
-  }
-  const corner = `padding:13px 24px;background-color:${t.paper};border:5px solid #d4e6ff;border-right-color:${t.accent};border-bottom-color:${t.accent};` + layers([
-    [solid(t.paper),"center","calc(100% - 22px) calc(100% - 22px)"],
-    [solid("#d4e6ff"),"center","calc(100% - 10px) calc(100% - 10px)"],
-    [solid(t.accent),"left top","27px 5px"],
-    [solid(t.accent),"left top","5px 20px"],
-    [solid(t.accent),"right bottom","38% 5px"],
-    [solid(t.accent),"right bottom","5px 30px"]
-  ]);
   const margin = inline && spacing ? `margin:${spacing.top}px 0 ${spacing.bottom}px;` : "";
   let treatment;
   if (t.design === "corner") {
-    treatment = `<span data-editorial-heading="corner" style="${frame}${margin}${corner}">${content}</span>`;
+    const cornerLine = `position:absolute;display:inline-block;box-sizing:border-box;pointer-events:none;`;
+    const upperLeft = `<span data-editorial-decoration="true" aria-hidden="true" style="${cornerLine}left:-10px;top:-10px;width:28px;height:19px;border-left:5px solid ${t.accent};border-top:5px solid ${t.accent};"></span>`;
+    const lowerRight = `<span data-editorial-decoration="true" aria-hidden="true" style="${cornerLine}right:-10px;bottom:-10px;width:82px;height:26px;border-right:5px solid ${t.accent};border-bottom:5px solid ${t.accent};"></span>`;
+    const face = `position:relative;padding:5px 12px;background-color:${t.paper};border:5px solid #d4e6ff;`;
+    treatment = `<span data-editorial-heading="corner" style="${frame}${margin}${face}">${upperLeft}${content}${lowerRight}</span>`;
   } else {
     const face = `position:relative;box-sizing:border-box;width:fit-content;max-width:100%;padding:8px 28px;background-color:${t.paper};background-image:linear-gradient(100deg,${t.paper},${t.accent});border-right:2px solid ${t.accent};border-bottom:2px solid ${t.accent};box-shadow:3px 3px 0 #fff,5px 5px 0 ${t.accent};`;
     const gemStyle = "position:absolute;display:inline-block;white-space:nowrap;line-height:1;font-weight:700;pointer-events:none;user-select:none;";

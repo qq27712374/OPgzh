@@ -311,8 +311,8 @@ function apply(template, selectionOnly = false, spacing) {
     lastApplied.element.textContent === lastApplied.text ? lastApplied : null;
   if (!previous && captured && !captured.collapsed) {
     const node = captured.startContainer;
-    const element = (node.nodeType === Node.ELEMENT_NODE ? node : node.parentElement)?.closest(chapterSelector + ',[data-editorial-heading="crystal"]');
-    const title = element?.querySelector(styledTitle);
+    const element = (node.nodeType === Node.ELEMENT_NODE ? node : node.parentElement)?.closest(chapterSelector + ",[data-editorial-heading]");
+    const title = element?.dataset.editorialHeading === "corner" ? element : element?.querySelector(styledTitle);
     if (title?.contains(captured.endContainer) && title.textContent.trim() === captured.toString().trim()) {
       const wrap = element.parentElement;
       const crystal = element.dataset.editorialHeading === "crystal";
