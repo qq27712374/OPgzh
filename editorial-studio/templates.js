@@ -58,6 +58,32 @@ function templateFavorites(storage) {
   return new Set(Object.keys(storage).filter(key => key.startsWith(favoritePrefix) && storage[key] === true)
     .map(key => key.slice(favoritePrefix.length)));
 }
+function classifyCapturePixels(pixels,width,height) {
+  const all=new Map(),edge=new Map(),saturated=new Map(),dark=new Map(),light=new Map();
+  const add=(map,r,g,b)=>{const key=[r,g,b].map(value=>Math.min(255,Math.round(value/16)*16)).join(",");map.set(key,(map.get(key)||0)+1);};
+  let total=0;
+  for(let y=0;y<height;y++)for(let x=0;x<width;x++){
+    const i=(y*width+x)*4;if(pixels[i+3]<180)continue;
+    const r=pixels[i],g=pixels[i+1],b=pixels[i+2],max=Math.max(r,g,b),min=Math.min(r,g,b),lum=.2126*r+.7152*g+.0722*b;
+    add(all,r,g,b);total++;
+    if(x<width*.12||x>width*.88||y<height*.12||y>height*.88)add(edge,r,g,b);
+    if(max-min>45&&lum>35&&lum<235)add(saturated,r,g,b);
+    if(lum<170)add(dark,r,g,b);if(lum>205)add(light,r,g,b);
+  }
+  const ranked=map=>[...map.entries()].sort((a,b)=>b[1]-a[1]);
+  const toHex=key=>"#"+key.split(",").map(value=>Math.max(0,Math.min(255,Number(value))).toString(16).padStart(2,"0")).join("");
+  const vivid=ranked(saturated),majorVivid=vivid[0];
+  let paperEntry=ranked(edge)[0]||ranked(all)[0];
+  if(majorVivid&&majorVivid[1]/Math.max(1,total)>=.18)paperEntry=majorVivid;
+  const paper=paperEntry?toHex(paperEntry[0]):"#edf5ff";
+  const paperRgb=paper.match(/[0-9a-f]{2}/gi).map(value=>parseInt(value,16));
+  const paperLum=.2126*paperRgb[0]+.7152*paperRgb[1]+.0722*paperRgb[2];
+  const inkEntry=ranked(paperLum<150?light:dark)[0]||ranked(paperLum<150?dark:light)[0];
+  const accentEntry=vivid.find(([key])=>!paperEntry||key!==paperEntry[0]);
+  const accent=accentEntry?toHex(accentEntry[0]):(paperLum<150?"#62cdf7":"#3d87ff");
+  return {paper,ink:inkEntry?toHex(inkEntry[0]):(paperLum<150?"#ffffff":"#263642"),accent,
+    fontSize:Math.max(12,Math.min(40,Math.round(height*.28)))};
+}
 function updateFavoriteSet(favorites,changes) {
   let changed = false;
   for (const [key,change] of Object.entries(changes)) {

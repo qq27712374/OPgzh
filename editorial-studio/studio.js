@@ -283,14 +283,8 @@ function analyzeCrop(){
   const canvas=byId("crop-canvas"),x=Math.round(cropBox.x),y=Math.round(cropBox.y),w=Math.max(1,Math.round(cropBox.width)),h=Math.max(1,Math.round(cropBox.height));
   const sourceX=Math.round(x/captureImageScale),sourceY=Math.round(y/captureImageScale),sourceW=Math.max(1,Math.min(captureImage.naturalWidth-sourceX,Math.round(w/captureImageScale))),sourceH=Math.max(1,Math.min(captureImage.naturalHeight-sourceY,Math.round(h/captureImageScale)));
   const sampleCanvas=document.createElement("canvas");sampleCanvas.width=w;sampleCanvas.height=h;const sampleContext=sampleCanvas.getContext("2d",{willReadFrequently:true});sampleContext.drawImage(captureImage,sourceX,sourceY,sourceW,sourceH,0,0,w,h);
-  const pixels=sampleContext.getImageData(0,0,w,h).data,step=Math.max(1,Math.floor(Math.sqrt(w*h/90000))),edge=new Map(),all=new Map(),saturated=new Map(),dark=new Map();
-  const add=(map,r,g,b)=>{const key=[r,g,b].map(v=>Math.round(v/16)*16).join(",");map.set(key,(map.get(key)||0)+1);};
-  for(let py=0;py<h;py+=step)for(let px=0;px<w;px+=step){const i=(py*w+px)*4;if(pixels[i+3]<180)continue;const r=pixels[i],g=pixels[i+1],b=pixels[i+2];add(all,r,g,b);
-    if(px<w*.12||px>w*.88||py<h*.12||py>h*.88)add(edge,r,g,b);const max=Math.max(r,g,b),min=Math.min(r,g,b),lum=.2126*r+.7152*g+.0722*b;
-    if(max-min>45&&lum>35&&lum<235)add(saturated,r,g,b);if(lum<170)add(dark,r,g,b);}
-  const pick=(map,fallback)=>{const entry=[...map.entries()].sort((a,b)=>b[1]-a[1])[0];return entry?"#"+entry[0].split(",").map(v=>Math.max(0,Math.min(255,Number(v))).toString(16).padStart(2,"0")).join(""):fallback;};
-  const paper=pick(edge,pick(all,"#edf5ff")),ink=pick(dark,"#263642"),accent=pick(saturated,"#3d87ff"),fontSize=Math.max(12,Math.min(40,Math.round(Math.min(w,h)*.42)));
-  fillCapture({paper,ink,accent,fontSize,paddingX:Math.max(4,Math.round(fontSize*.55)),borderWidth:2,align:"center"},byId("capture-text").value,"截图采集样式");
+  const pixels=sampleContext.getImageData(0,0,w,h).data,metrics=classifyCapturePixels(pixels,w,h);
+  fillCapture({...metrics,paddingX:Math.max(4,Math.round(metrics.fontSize*.55)),borderWidth:2,align:"center"},byId("capture-text").value,"截图采集样式");
   captureMessage(byId("image-capture-status"),"已估算底色、文字色和强调色；请在预览中微调。截图只在本机处理。","success");
 }
 function saveCapturedTemplate(){
