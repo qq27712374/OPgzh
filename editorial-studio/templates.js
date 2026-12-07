@@ -118,7 +118,7 @@ function renderHeading(t, content, inline, spacing) {
   let treatment;
   if (t.design === "corner") {
     const accents = `background-image:linear-gradient(${t.accent},${t.accent}),linear-gradient(${t.accent},${t.accent}),linear-gradient(${t.accent},${t.accent}),linear-gradient(${t.accent},${t.accent});background-position:left top,left top,right bottom,right bottom;background-size:28px 5px,5px 20px,82px 5px,5px 26px;background-repeat:no-repeat;background-origin:border-box;`;
-    const face = `padding:5px 12px;background-color:${t.paper};border:5px solid #d4e6ff;${accents}`;
+    const face = `padding:5px 12px;background-color:${t.paper};border:5px solid #d4e6ff;border-right:3px solid ${t.accent};border-bottom:3px solid ${t.accent};${accents}`;
     treatment = `<span data-editorial-heading="corner" style="${frame}${margin}${face}">${content}</span>`;
   } else {
     const face = `box-sizing:border-box;width:fit-content;max-width:100%;padding:8px 28px;background-color:${t.paper};background-image:linear-gradient(100deg,${t.paper},${t.accent}),radial-gradient(circle at 5% 92%,#d8f7ff 0 2px,transparent 3px),radial-gradient(circle at 95% 8%,#e7fbff 0 3px,transparent 4px);border-right:2px solid ${t.accent};border-bottom:2px solid ${t.accent};box-shadow:3px 3px 0 #fff,5px 5px 0 ${t.accent};`;
