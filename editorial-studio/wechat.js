@@ -318,7 +318,22 @@ function apply(template, selectionOnly = false, spacing) {
       const crystal = element.dataset.editorialHeading === "crystal";
       const layout = crystal && wrap?.tagName === "SECTION" && wrap.children.length === 1 &&
         compact(wrap.textContent) === compact(element.textContent) ? wrap : null;
-      previous = {element:layout || element,source:captured.cloneContents(),value:captured.toString(),inline:crystal && !layout};
+      const stableContents = captured.cloneContents();
+      if (crystal) {
+        const titlePath = [];
+        for (let current = captured.startContainer; current && current !== title; current = current.parentNode) {
+          titlePath.unshift([...current.parentNode.childNodes].indexOf(current));
+        }
+        const cloneTitle = stableContents.querySelector(styledTitle);
+        if (cloneTitle) {
+          const selected = document.createRange();
+          let current = cloneTitle;
+          for (const index of titlePath) current = current.childNodes[index];
+          selected.selectNodeContents(current);
+          stableContents.replaceChildren(selected.cloneContents());
+        }
+      }
+      previous = {element:layout || element,source:stableContents,value:captured.toString(),inline:crystal && !layout};
     }
   }
   if (applying || !editable?.isConnected || (!previous &&
@@ -371,7 +386,7 @@ function apply(template, selectionOnly = false, spacing) {
     const existingFace = previous?.element.matches(crystalFaceSelector) ? previous.element :
       previous?.element.querySelector(crystalFaceSelector);
     if (draft.design === "crystal" && existingFace && source) {
-      const title = existingFace.querySelector("[data-editorial-crystal-title]");
+      const title = existingFace.querySelector(styledTitle);
       const parent = existingFace.parentElement;
       const layout = parent?.tagName === "SECTION" && parent.children.length === 1 &&
         compact(parent.textContent) === compact(existingFace.textContent) ? parent : null;
