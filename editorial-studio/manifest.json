@@ -1,13 +1,15 @@
 {
   "manifest_version": 3,
   "name": "OP排版助手",
-  "description": "为微信公众号设计的原创模板、实时预览和富文本复制。",
-  "version": "1.8.8",
+  "description": "免费的公众号排版工具，支持样式采集、模板预览与富文本排版。",
+  "version": "1.9.0",
   "minimum_chrome_version": "116",
   "permissions": [
     "sidePanel",
     "storage",
-    "clipboardWrite"
+    "clipboardWrite",
+    "activeTab",
+    "scripting"
   ],
   "background": {
     "service_worker": "background.js"

@@ -124,7 +124,7 @@ function headingAt(element) {
   const editor = element?.closest?.(editorSelector);
   for (let node = element; editor && node !== editor; node = node.parentElement) {
     if (node.matches(chapterSelector) && node.querySelector(chapterDigits)) return node;
-    if (node.hasAttribute("data-editorial-heading")) return node;
+    if (node.hasAttribute("data-editorial-heading") || node.hasAttribute("data-editorial-capture")) return node;
     if (node.tagName === "SECTION" && node.children.length === 1 &&
         node.firstElementChild.hasAttribute("data-editorial-heading")) return node.firstElementChild;
     if (node.tagName !== "SPAN") continue;
@@ -311,8 +311,8 @@ function apply(template, selectionOnly = false, spacing) {
     lastApplied.element.textContent === lastApplied.text ? lastApplied : null;
   if (!previous && captured && !captured.collapsed) {
     const node = captured.startContainer;
-    const element = (node.nodeType === Node.ELEMENT_NODE ? node : node.parentElement)?.closest(chapterSelector + ",[data-editorial-heading]");
-    const title = element?.dataset.editorialHeading === "corner" ? element : element?.querySelector(styledTitle);
+    const element = (node.nodeType === Node.ELEMENT_NODE ? node : node.parentElement)?.closest(chapterSelector + ",[data-editorial-heading],[data-editorial-capture]");
+    const title = element?.dataset.editorialHeading === "corner" || element?.hasAttribute("data-editorial-capture") ? element : element?.querySelector(styledTitle);
     if (title?.contains(captured.endContainer) && title.textContent.trim() === captured.toString().trim()) {
       const wrap = element.parentElement;
       const crystal = element.dataset.editorialHeading === "crystal";

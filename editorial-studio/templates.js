@@ -48,7 +48,7 @@ const editorialHeadingStyles = {
   amber: t => `padding:7px 16px;border-radius:16px 4px 16px 4px;box-shadow:inset 0 -2px 0 ${t.accent};`,
   mist: t => `width:100%;padding:8px 14px;text-align:center;border-bottom:4px double ${t.accent};`
 };
-const headingDesigns = new Set(["corner","crystal",...Object.keys(editorialHeadingStyles)]);
+const headingDesigns = new Set(["corner","crystal","captured",...Object.keys(editorialHeadingStyles)]);
 const codeDesigns = new Set(["terminal","paper","mint","amber-code"]);
 const chapterDesigns = new Set(["dot","slash"]);
 const chapterNumber = number => String(number).padStart(2,"0");
@@ -128,6 +128,25 @@ function renderHeading(t, content, inline, spacing) {
   if (inline) return treatment;
   return `<section${t.design === "crystal" ? ' data-editorial-crystal-layout="true"' : ""} style="box-sizing:border-box;max-width:100%;padding:${spacing ? "0 26px" : "9px 26px 12px"};margin:${spacing?.top ?? 24}px 0 ${spacing?.bottom ?? 24}px;text-align:center;line-height:1.4;background-color:transparent;">${treatment}</section>`;
 }
+function renderCapturedBlock(t,content,inline,spacing) {
+  const capture=t.captureStyle ?? {};
+  const size=Number.isFinite(capture.fontSize)?Math.max(12,Math.min(40,capture.fontSize)):20;
+  const paddingX=Number.isFinite(capture.paddingX)?Math.max(0,Math.min(36,capture.paddingX)):10;
+  const paddingY=Number.isFinite(capture.paddingY)?Math.max(0,Math.min(24,capture.paddingY)):6;
+  const borderWidth=Number.isFinite(capture.borderWidth)?Math.max(0,Math.min(8,capture.borderWidth)):0;
+  const radius=Number.isFinite(capture.radius)?Math.max(0,Math.min(24,capture.radius)):0;
+  const weight=capture.weight==="normal"?500:750;
+  const align=["left","center","right"].includes(capture.align)?capture.align:"center";
+  const lineHeight=Number.isFinite(capture.lineHeight)?Math.max(1.1,Math.min(2,capture.lineHeight)):1.45;
+  const margin=inline&&spacing?`${spacing.top}px 0 ${spacing.bottom}px`:"0";
+  const style=`box-sizing:border-box;max-width:100%;margin:${margin};padding:${paddingY}px ${paddingX}px;overflow-wrap:anywhere;word-break:break-word;white-space:normal;text-align:${align};font-family:-apple-system,BlinkMacSystemFont,Microsoft YaHei,sans-serif;font-size:${size}px;font-weight:${weight};font-style:${capture.italic?"italic":"normal"};line-height:${lineHeight};color:${t.ink};background-color:${t.paper};border:${borderWidth}px solid ${t.accent};border-radius:${radius}px;`;
+  if(t.kind==="title") {
+    const heading=`<span data-editorial-heading="captured" style="display:inline-block;${style}">${content}</span>`;
+    return inline?heading:`<section style="box-sizing:border-box;max-width:100%;padding:8px 18px;margin:${spacing?.top??12}px 0 ${spacing?.bottom??12}px;text-align:${align};line-height:1.4;background-color:transparent;">${heading}</section>`;
+  }
+  if(inline) return `<span data-editorial-capture="true" style="display:inline-block;${style}">${content}</span>`;
+  return `<section data-editorial-capture="true" style="display:block;width:100%;${style}">${content}</section>`;
+}
 function renderThumbnail(template) {
   return renderTemplate({
     ...template,
@@ -139,6 +158,7 @@ function renderThumbnail(template) {
 }
 function renderTemplate(t, formatted = {}, inline = false) {
   const spacing = formatted.spacing;
+  if (t.design === "captured") return renderCapturedBlock(t,formatted.title ?? richText(t.title),inline,spacing);
   if (headingDesigns.has(t.design)) return renderHeading(t,formatted.title ?? richText(t.title),inline,spacing);
   if (t.kind === "code") {
     const edges = {

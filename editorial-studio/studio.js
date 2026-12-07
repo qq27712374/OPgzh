@@ -162,7 +162,8 @@ function select(template) {
 function validate(template) {
   if (!template || !Object.hasOwn(categories,template.kind)) throw Error("模板类型无效");
   const result = {kind:template.kind};
-  if (template.kind === "title" && headingDesigns.has(template.design)) result.design = template.design;
+  if (template.design === "captured" && ["title","quote","callout"].includes(template.kind)) result.design = "captured";
+  else if (template.kind === "title" && headingDesigns.has(template.design)) result.design = template.design;
   if (template.kind === "chapter" && chapterDesigns.has(template.design)) result.design = template.design;
   if (template.kind === "code" && codeDesigns.has(template.design)) result.design = template.design;
   for (const [key,max] of Object.entries(editableFields)) {
@@ -176,6 +177,21 @@ function validate(template) {
   for (const key of Object.keys(colors)) {
     if (typeof template[key] !== "string" || !/^#[0-9a-fA-F]{6}$/.test(template[key])) throw Error("颜色格式无效");
     result[key] = template[key];
+  }
+  if (template.design === "captured") {
+    const style = template.captureStyle ?? {};
+    const bounded = (value,min,max,fallback) => Number.isFinite(value) ? Math.max(min,Math.min(max,Math.round(value))) : fallback;
+    result.captureStyle = {
+      fontSize:bounded(style.fontSize,12,40,20),
+      paddingX:bounded(style.paddingX,0,36,10),
+      paddingY:bounded(style.paddingY,0,24,6),
+      borderWidth:bounded(style.borderWidth,0,8,0),
+      radius:bounded(style.radius,0,24,0),
+      lineHeight:Number.isFinite(style.lineHeight) ? Math.max(1.1,Math.min(2,style.lineHeight)) : 1.45,
+      weight:style.weight === "normal" ? "normal" : "bold",
+      italic:style.italic === true,
+      align:["left","center","right"].includes(style.align) ? style.align : "center"
+    };
   }
   return result;
 }
@@ -191,6 +207,112 @@ async function replacePersonal(update) {
   });
 }
 const newPersonal = template => ({...validate(template), id:"user-"+crypto.randomUUID()});
+const captureDialog = byId("capture-dialog");
+let captureImage = null;
+let cropBox = null;
+let cropPointer = null;
+let captureMetrics = {};
+let captureImageScale = 1;
+function captureCandidate() {
+  return {kind:byId("capture-kind").value,design:"captured",name:byId("capture-name").value.trim()||"采集样式",label:"",
+    title:byId("capture-text").value.trim()||"标题预览文字",body:"",image:"",imageAlt:"",
+    ink:byId("capture-ink").value,paper:byId("capture-paper").value,accent:byId("capture-accent").value,
+    captureStyle:{fontSize:byId("capture-size").valueAsNumber,paddingX:byId("capture-padding").valueAsNumber,
+      paddingY:captureMetrics.paddingY??6,borderWidth:byId("capture-border").valueAsNumber,radius:captureMetrics.radius||0,lineHeight:captureMetrics.lineHeight||1.4,
+      weight:byId("capture-weight").value,italic:captureMetrics.italic===true,align:byId("capture-align").value}};
+}
+function renderCapturePreview(){byId("capture-preview").innerHTML=renderTemplate(captureCandidate());}
+function captureMessage(target,message,state="notice"){target.dataset.state=state;target.textContent=message;}
+function switchCaptureTab(tab){const web=tab==="web";byId("capture-tab-web").setAttribute("aria-selected",String(web));byId("capture-tab-image").setAttribute("aria-selected",String(!web));byId("capture-web").hidden=!web;byId("capture-image").hidden=web;}
+function fillCapture(style,text,name){
+  captureMetrics={...style};
+  byId("capture-name").value=name||"网页采集样式";byId("capture-text").value=(text||"标题预览文字").trim().slice(0,160);
+  byId("capture-kind").value=style.kind||"title";
+  byId("capture-ink").value=style.ink||"#263642";byId("capture-paper").value=style.paper||"#edf5ff";byId("capture-accent").value=style.accent||"#3d87ff";
+  byId("capture-size").value=style.fontSize||20;byId("capture-padding").value=style.paddingX??10;byId("capture-border").value=style.borderWidth??1;
+  byId("capture-align").value=style.align||"center";byId("capture-weight").value=style.weight||"bold";renderCapturePreview();
+}
+async function readSelectionStyle(){
+  const statusLine=byId("web-capture-status");
+  try{
+    const [tab]=await chrome.tabs.query({active:true,lastFocusedWindow:true});if(tab?.id==null)throw Error("没有可读取的当前网页");
+    const frames=await chrome.scripting.executeScript({target:{tabId:tab.id,allFrames:true},func:()=>{
+      const selection=window.getSelection();if(!selection?.rangeCount||selection.isCollapsed)return null;
+      const text=selection.toString().trim();if(!text)return null;
+      const range=selection.getRangeAt(0);const start=range.startContainer.nodeType===Node.ELEMENT_NODE?range.startContainer:range.startContainer.parentElement;
+      const path=[];for(let node=start;node&&node!==document.body;node=node.parentElement)path.push(node);
+      const styles=path.map(node=>getComputedStyle(node));
+      const hex=value=>{const m=value.match(/[\d.]+/g);if(!m||m.length<3)return null;return "#"+m.slice(0,3).map(x=>Math.max(0,Math.min(255,Math.round(Number(x)))).toString(16).padStart(2,"0")).join("");};
+      const color=hex(getComputedStyle(start||range.commonAncestorContainer.parentElement).color)||"#263642";
+      const paperValue=styles.map(style=>style.backgroundColor).find(value=>value&&!/rgba\(\s*\d+\s*,\s*\d+\s*,\s*\d+\s*,\s*0(?:\.0+)?\s*\)/.test(value))||"rgb(255, 255, 255)";
+      const borderStyle=styles.find(style=>parseFloat(style.borderTopWidth)>0&&style.borderTopStyle!=="none");
+      const font=styles[0],block=styles.find(style=>style.display==="block"||style.display==="flex"||style.display==="grid")||styles.at(-1)||font;
+      return {text:text.slice(0,160),ink:color,paper:hex(paperValue)||"#ffffff",accent:borderStyle?hex(borderStyle.borderTopColor)||color:color,
+        fontSize:Math.max(12,Math.min(40,parseFloat(font.fontSize)||20)),
+        paddingX:Math.max(0,Math.min(36,parseFloat(styles.find(style=>parseFloat(style.paddingLeft)>0)?.paddingLeft)||10)),
+        borderWidth:Math.max(0,Math.min(8,parseFloat(borderStyle?.borderTopWidth)||0)),weight:parseInt(font.fontWeight,10)>=600?"bold":"normal",
+        italic:font.fontStyle==="italic",lineHeight:parseFloat(font.lineHeight)/Math.max(1,parseFloat(font.fontSize)),
+        align:["left","center","right"].includes(block.textAlign)?block.textAlign:"left"};
+    }});
+    const snapshot=frames.map(frame=>frame.result).find(result=>result?.text);if(!snapshot)throw Error("没有检测到选中文字。请先在网页中划选标题，再回来读取。");
+    fillCapture(snapshot,snapshot.text,"网页采集·"+snapshot.text.slice(0,10));
+    captureMessage(statusLine,"已读取「"+snapshot.text.slice(0,22)+(snapshot.text.length>22?"…":"")+"」的显示样式。可改色和字号后保存。","success");
+  }catch(error){captureMessage(statusLine,error.message||"读取失败。请确认已选中文字并允许本扩展读取当前标签页。","notice");}
+}
+function drawCrop(){
+  const canvas=byId("crop-canvas");if(!captureImage||!canvas.width)return;const ctx=canvas.getContext("2d");
+  ctx.clearRect(0,0,canvas.width,canvas.height);ctx.drawImage(captureImage,0,0,canvas.width,canvas.height);if(!cropBox)return;
+  ctx.fillStyle="rgba(15,30,21,.42)";ctx.fillRect(0,0,canvas.width,cropBox.y);ctx.fillRect(0,cropBox.y+cropBox.height,canvas.width,canvas.height-cropBox.y-cropBox.height);
+  ctx.fillRect(0,cropBox.y,cropBox.x,cropBox.height);ctx.fillRect(cropBox.x+cropBox.width,cropBox.y,canvas.width-cropBox.x-cropBox.width,cropBox.height);
+  ctx.strokeStyle="#168653";ctx.lineWidth=Math.max(2,canvas.width/700);ctx.strokeRect(cropBox.x,cropBox.y,cropBox.width,cropBox.height);
+}
+async function loadCaptureImage(file){
+  const statusLine=byId("image-capture-status");
+  try{
+    if(!file||!/^image\/(png|jpeg|webp)$/.test(file.type))throw Error("请选择 PNG、JPG 或 WebP 图片。");if(file.size>12*1024*1024)throw Error("截图需小于 12 MB。");
+    const url=URL.createObjectURL(file),image=new Image();
+    image.onload=()=>{URL.revokeObjectURL(url);if(image.naturalWidth*image.naturalHeight>30000000){captureMessage(statusLine,"截图像素过多，请先缩小到 3000 万像素以内。","notice");return;}const scale=Math.min(1,1500/image.naturalWidth,1000/image.naturalHeight),canvas=byId("crop-canvas");
+      canvas.width=Math.round(image.naturalWidth*scale);canvas.height=Math.round(image.naturalHeight*scale);captureImage=image;captureImageScale=scale;cropBox={x:0,y:0,width:canvas.width,height:canvas.height};
+      byId("crop-stage").hidden=false;byId("analyze-crop").hidden=false;drawCrop();captureMessage(statusLine,"截图已载入。拖动框选一个样式区域，再分析。","success");};
+    image.onerror=()=>{URL.revokeObjectURL(url);captureMessage(statusLine,"图片无法读取，请换一张 PNG、JPG 或 WebP。","notice");};image.src=url;
+  }catch(error){captureMessage(statusLine,error.message,"notice");}
+}
+function canvasPoint(event){const canvas=byId("crop-canvas"),rect=canvas.getBoundingClientRect();return {x:Math.max(0,Math.min(canvas.width,(event.clientX-rect.left)*canvas.width/rect.width)),y:Math.max(0,Math.min(canvas.height,(event.clientY-rect.top)*canvas.height/rect.height))};}
+function analyzeCrop(){
+  if(!cropBox||cropBox.width<8||cropBox.height<8){captureMessage(byId("image-capture-status"),"请先拖动框选一个较大的样式区域。","notice");return;}
+  const canvas=byId("crop-canvas"),x=Math.round(cropBox.x),y=Math.round(cropBox.y),w=Math.max(1,Math.round(cropBox.width)),h=Math.max(1,Math.round(cropBox.height));
+  const sourceX=Math.round(x/captureImageScale),sourceY=Math.round(y/captureImageScale),sourceW=Math.max(1,Math.min(captureImage.naturalWidth-sourceX,Math.round(w/captureImageScale))),sourceH=Math.max(1,Math.min(captureImage.naturalHeight-sourceY,Math.round(h/captureImageScale)));
+  const sampleCanvas=document.createElement("canvas");sampleCanvas.width=w;sampleCanvas.height=h;const sampleContext=sampleCanvas.getContext("2d",{willReadFrequently:true});sampleContext.drawImage(captureImage,sourceX,sourceY,sourceW,sourceH,0,0,w,h);
+  const pixels=sampleContext.getImageData(0,0,w,h).data,step=Math.max(1,Math.floor(Math.sqrt(w*h/90000))),edge=new Map(),all=new Map(),saturated=new Map(),dark=new Map();
+  const add=(map,r,g,b)=>{const key=[r,g,b].map(v=>Math.round(v/16)*16).join(",");map.set(key,(map.get(key)||0)+1);};
+  for(let py=0;py<h;py+=step)for(let px=0;px<w;px+=step){const i=(py*w+px)*4;if(pixels[i+3]<180)continue;const r=pixels[i],g=pixels[i+1],b=pixels[i+2];add(all,r,g,b);
+    if(px<w*.12||px>w*.88||py<h*.12||py>h*.88)add(edge,r,g,b);const max=Math.max(r,g,b),min=Math.min(r,g,b),lum=.2126*r+.7152*g+.0722*b;
+    if(max-min>45&&lum>35&&lum<235)add(saturated,r,g,b);if(lum<170)add(dark,r,g,b);}
+  const pick=(map,fallback)=>{const entry=[...map.entries()].sort((a,b)=>b[1]-a[1])[0];return entry?"#"+entry[0].split(",").map(v=>Math.max(0,Math.min(255,Number(v))).toString(16).padStart(2,"0")).join(""):fallback;};
+  const paper=pick(edge,pick(all,"#edf5ff")),ink=pick(dark,"#263642"),accent=pick(saturated,"#3d87ff"),fontSize=Math.max(12,Math.min(40,Math.round(Math.min(w,h)*.42)));
+  fillCapture({paper,ink,accent,fontSize,paddingX:Math.max(4,Math.round(fontSize*.55)),borderWidth:2,align:"center"},byId("capture-text").value,"截图采集样式");
+  captureMessage(byId("image-capture-status"),"已估算底色、文字色和强调色；请在预览中微调。截图只在本机处理。","success");
+}
+function saveCapturedTemplate(){
+  try{const entry=newPersonal(captureCandidate());activeFilter="personal";byId("search").value="";
+    replacePersonal(current=>[...current,entry]).then(()=>{select(entry);captureDialog.close();status("已保存「"+entry.name+"」到我的模板，可立即使用。");}).catch(error=>status(error.message));
+  }catch(error){captureMessage(byId("web-capture-status"),error.message,"notice");}
+}
+byId("capture-style").addEventListener("click",()=>{fillCapture({paper:"#edf5ff",ink:"#263642",accent:"#3d87ff",fontSize:20,paddingX:10,borderWidth:2,align:"center"},"标题预览文字","新采集样式");switchCaptureTab("web");captureDialog.showModal();});
+byId("capture-close").addEventListener("click",()=>captureDialog.close());
+byId("capture-tab-web").addEventListener("click",()=>switchCaptureTab("web"));byId("capture-tab-image").addEventListener("click",()=>switchCaptureTab("image"));
+byId("read-web-style").addEventListener("click",readSelectionStyle);
+byId("capture-file").addEventListener("change",event=>{loadCaptureImage(event.target.files[0]);event.target.value="";});
+byId("image-drop-zone").addEventListener("keydown",event=>{if(event.key==="Enter"||event.key===" "){event.preventDefault();byId("capture-file").click();}});
+byId("image-drop-zone").addEventListener("dragover",event=>{event.preventDefault();byId("image-drop-zone").classList.add("dragging");});
+byId("image-drop-zone").addEventListener("dragleave",()=>byId("image-drop-zone").classList.remove("dragging"));
+byId("image-drop-zone").addEventListener("drop",event=>{event.preventDefault();byId("image-drop-zone").classList.remove("dragging");loadCaptureImage(event.dataTransfer.files[0]);});
+captureDialog.addEventListener("paste",event=>{const item=[...(event.clipboardData?.items||[])].find(entry=>entry.type.startsWith("image/"));if(item){event.preventDefault();loadCaptureImage(item.getAsFile());switchCaptureTab("image");}});
+byId("crop-canvas").addEventListener("pointerdown",event=>{if(!captureImage)return;const p=canvasPoint(event);cropPointer=p;cropBox={x:p.x,y:p.y,width:1,height:1};event.currentTarget.setPointerCapture(event.pointerId);drawCrop();});
+byId("crop-canvas").addEventListener("pointermove",event=>{if(!cropPointer)return;const p=canvasPoint(event);cropBox={x:Math.min(p.x,cropPointer.x),y:Math.min(p.y,cropPointer.y),width:Math.abs(p.x-cropPointer.x),height:Math.abs(p.y-cropPointer.y)};drawCrop();});
+byId("crop-canvas").addEventListener("pointerup",()=>{cropPointer=null;});byId("crop-canvas").addEventListener("pointercancel",()=>{cropPointer=null;});
+byId("analyze-crop").addEventListener("click",analyzeCrop);byId("save-captured").addEventListener("click",saveCapturedTemplate);
+for(const input of captureDialog.querySelectorAll("#capture-name,#capture-text,#capture-ink,#capture-paper,#capture-accent,#capture-size,#capture-padding,#capture-border,#capture-align,#capture-weight,#capture-kind"))input.addEventListener("input",renderCapturePreview);
 async function copy() {
   try {
     const template = validate(draft);
