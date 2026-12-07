@@ -120,7 +120,7 @@ function renderHeading(t, content, inline, spacing) {
       ";background-position:" + paints.map(([,position]) => position).join(",") +
       ";background-size:" + paints.map(([,,size]) => size).join(",") + ";";
   }
-  const corner = "padding:13px 24px;" + layers([
+  const corner = `padding:13px 24px;background-color:${t.paper};border:5px solid #d4e6ff;border-right-color:${t.accent};border-bottom-color:${t.accent};` + layers([
     [solid(t.paper),"center","calc(100% - 22px) calc(100% - 22px)"],
     [solid("#d4e6ff"),"center","calc(100% - 10px) calc(100% - 10px)"],
     [solid(t.accent),"left top","27px 5px"],
@@ -131,14 +131,15 @@ function renderHeading(t, content, inline, spacing) {
   const margin = inline && spacing ? `margin:${spacing.top}px 0 ${spacing.bottom}px;` : "";
   let treatment;
   if (t.design === "corner") {
-    const outer = `display:inline-block;box-sizing:border-box;max-width:100%;padding:6px;border-left:5px solid ${t.accent};border-top:5px solid ${t.accent};`;
-    const face = `display:inline-block;box-sizing:border-box;max-width:100%;padding:6px 18px;background-color:${t.paper};border:5px solid #d4e6ff;border-right-color:${t.accent};border-bottom-color:${t.accent};`;
-    treatment = `<span data-editorial-heading="corner" style="${frame}${margin}${outer}"><span style="${face}">${content}</span></span>`;
+    treatment = `<span data-editorial-heading="corner" style="${frame}${margin}${corner}">${content}</span>`;
   } else {
-    const outer = `display:inline-block;box-sizing:border-box;max-width:100%;padding:5px;border-right:2px solid ${t.accent};`;
-    const face = `display:inline-block;box-sizing:border-box;max-width:100%;padding:8px 20px;background-color:${t.paper};border-left:5px solid ${t.accent};border-top:5px solid ${t.accent};border-bottom:2px solid ${t.accent};`;
+    const face = `position:relative;box-sizing:border-box;width:fit-content;max-width:100%;padding:8px 28px;background-color:${t.paper};background-image:linear-gradient(100deg,${t.paper},${t.accent});border-right:2px solid ${t.accent};border-bottom:2px solid ${t.accent};box-shadow:3px 3px 0 #fff,5px 5px 0 ${t.accent};`;
+    const gemStyle = "position:absolute;display:inline-block;white-space:nowrap;line-height:1;font-weight:700;pointer-events:none;user-select:none;";
+    const facet = "display:inline-block;width:25px;height:24px;color:#70cfff;font-size:22px;line-height:24px;text-align:center;background-color:#65c9fa;background-image:conic-gradient(from 12deg,#e6fcff,#91e2ff,#259cf4,#9be9fd,#4ab9f3,#e6fcff);clip-path:polygon(22% 6%,69% 0,98% 36%,89% 81%,52% 100%,14% 83%,0 42%);";
+    const left = `<span data-editorial-decoration="true" aria-hidden="true" style="${gemStyle}left:-21px;bottom:-12px;font-size:10px;color:#bbf1ff;"><span style="${facet}">◆</span><span style="vertical-align:top;color:#dcf9ff;">•</span></span>`;
+    const right = `<span data-editorial-decoration="true" aria-hidden="true" style="${gemStyle}right:-13px;top:-14px;font-size:12px;color:#b9ebfb;"><span style="vertical-align:5px;color:#dcf6fd;">●</span><span style="font-size:8px;color:#b0e4fc;">◆</span><span style="color:#70c9f5;">•</span></span>`;
     const title = `<span data-editorial-crystal-title="true">${content}</span>`;
-    treatment = `<span data-editorial-heading="crystal" style="${frame}${margin}${outer}"><span style="${face}">${title}</span></span>`;
+    treatment = `<span data-editorial-heading="crystal" style="${frame}${margin}${face}">${left}${title}${right}</span>`;
   }
   if (inline) return treatment;
   return `<section${t.design === "crystal" ? ' data-editorial-crystal-layout="true"' : ""} style="box-sizing:border-box;max-width:100%;padding:${spacing ? "0 26px" : "9px 26px 12px"};margin:${spacing?.top ?? 24}px 0 ${spacing?.bottom ?? 24}px;text-align:center;line-height:1.4;background-color:transparent;">${treatment}</section>`;
