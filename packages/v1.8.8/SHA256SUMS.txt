@@ -1,0 +1,2 @@
+8a8646e09a855e1d5b536bf1fdbc14f45a358e504a1f3ca4f8a52b183dd0ee50  OP-layout-assistant-v1.8.8.zip
+5e8935eade84b4cf323d51ee8fb62da63fa17c8e2288834f258038971bd9c664  OPgzh-Windows-Deploy-v1.8.8.zip

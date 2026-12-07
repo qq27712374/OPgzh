@@ -493,7 +493,11 @@ function apply(template, selectionOnly = false, spacing) {
         notifyHeadingEdit(editable,"formatBlock");
       }
     }
-    if (source && !inserted) return report(false,"原文已保留，但编辑器未确认样式完整写入。");
+    if (source && !inserted) {
+      document.execCommand("undo");
+      const restored = occurrences() >= originalCount;
+      return report(false,restored ? "编辑器未确认标题写入，已撤销本次操作并恢复原文。请重新选中标题再试。" : "编辑器未确认标题写入，已尝试撤销；请立即检查正文并用 Ctrl+Z 恢复。请重新选中标题再试。");
+    }
     return report(true,"已应用「"+template.name+"」。可用 Ctrl+Z 撤销。");
   } catch {
     return report(false,"编辑器无法应用版式，请重新选择正文后重试。");
