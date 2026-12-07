@@ -117,19 +117,13 @@ function renderHeading(t, content, inline, spacing) {
   const margin = inline && spacing ? `margin:${spacing.top}px 0 ${spacing.bottom}px;` : "";
   let treatment;
   if (t.design === "corner") {
-    const cornerLine = `position:absolute;display:inline-block;box-sizing:border-box;pointer-events:none;`;
-    const upperLeft = `<span data-editorial-decoration="true" aria-hidden="true" style="${cornerLine}left:-10px;top:-10px;width:28px;height:19px;border-left:5px solid ${t.accent};border-top:5px solid ${t.accent};"></span>`;
-    const lowerRight = `<span data-editorial-decoration="true" aria-hidden="true" style="${cornerLine}right:-10px;bottom:-10px;width:82px;height:26px;border-right:5px solid ${t.accent};border-bottom:5px solid ${t.accent};"></span>`;
-    const face = `position:relative;padding:5px 12px;background-color:${t.paper};border:5px solid #d4e6ff;`;
-    treatment = `<span data-editorial-heading="corner" style="${frame}${margin}${face}">${upperLeft}${content}${lowerRight}</span>`;
+    const accents = `background-image:linear-gradient(${t.accent},${t.accent}),linear-gradient(${t.accent},${t.accent}),linear-gradient(${t.accent},${t.accent}),linear-gradient(${t.accent},${t.accent});background-position:left top,left top,right bottom,right bottom;background-size:28px 5px,5px 20px,82px 5px,5px 26px;background-repeat:no-repeat;background-origin:border-box;`;
+    const face = `padding:5px 12px;background-color:${t.paper};border:5px solid #d4e6ff;${accents}`;
+    treatment = `<span data-editorial-heading="corner" style="${frame}${margin}${face}">${content}</span>`;
   } else {
-    const face = `position:relative;box-sizing:border-box;width:fit-content;max-width:100%;padding:8px 28px;background-color:${t.paper};background-image:linear-gradient(100deg,${t.paper},${t.accent});border-right:2px solid ${t.accent};border-bottom:2px solid ${t.accent};box-shadow:3px 3px 0 #fff,5px 5px 0 ${t.accent};`;
-    const gemStyle = "position:absolute;display:inline-block;white-space:nowrap;line-height:1;font-weight:700;pointer-events:none;user-select:none;";
-    const facet = "display:inline-block;width:25px;height:24px;color:#70cfff;font-size:22px;line-height:24px;text-align:center;background-color:#65c9fa;background-image:conic-gradient(from 12deg,#e6fcff,#91e2ff,#259cf4,#9be9fd,#4ab9f3,#e6fcff);clip-path:polygon(22% 6%,69% 0,98% 36%,89% 81%,52% 100%,14% 83%,0 42%);";
-    const left = `<span data-editorial-decoration="true" aria-hidden="true" style="${gemStyle}left:-21px;bottom:-12px;font-size:10px;color:#bbf1ff;"><span style="${facet}">◆</span><span style="vertical-align:top;color:#dcf9ff;">•</span></span>`;
-    const right = `<span data-editorial-decoration="true" aria-hidden="true" style="${gemStyle}right:-13px;top:-14px;font-size:12px;color:#b9ebfb;"><span style="vertical-align:5px;color:#dcf6fd;">●</span><span style="font-size:8px;color:#b0e4fc;">◆</span><span style="color:#70c9f5;">•</span></span>`;
+    const face = `box-sizing:border-box;width:fit-content;max-width:100%;padding:8px 28px;background-color:${t.paper};background-image:linear-gradient(100deg,${t.paper},${t.accent}),radial-gradient(circle at 5% 92%,#d8f7ff 0 2px,transparent 3px),radial-gradient(circle at 95% 8%,#e7fbff 0 3px,transparent 4px);border-right:2px solid ${t.accent};border-bottom:2px solid ${t.accent};box-shadow:3px 3px 0 #fff,5px 5px 0 ${t.accent};`;
     const title = `<span data-editorial-crystal-title="true">${content}</span>`;
-    treatment = `<span data-editorial-heading="crystal" style="${frame}${margin}${face}">${left}${title}${right}</span>`;
+    treatment = `<span data-editorial-heading="crystal" style="${frame}${margin}${face}">${title}</span>`;
   }
   if (inline) return treatment;
   return `<section${t.design === "crystal" ? ' data-editorial-crystal-layout="true"' : ""} style="box-sizing:border-box;max-width:100%;padding:${spacing ? "0 26px" : "9px 26px 12px"};margin:${spacing?.top ?? 24}px 0 ${spacing?.bottom ?? 24}px;text-align:center;line-height:1.4;background-color:transparent;">${treatment}</section>`;

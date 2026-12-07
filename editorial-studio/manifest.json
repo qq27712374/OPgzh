@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "OP排版助手",
   "description": "为微信公众号设计的原创模板、实时预览和富文本复制。",
-  "version": "1.8.5",
+  "version": "1.8.6",
   "minimum_chrome_version": "116",
   "permissions": [
     "sidePanel",
