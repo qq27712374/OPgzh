@@ -333,21 +333,31 @@ function removeHeading() {
 
 function ensureCrystalContrast(face,paper,ink) {
   if (!face) return;
-  const transparent = value => !value || value === "transparent" ||
-    /rgba\(\s*\d+\s*,\s*\d+\s*,\s*\d+\s*,\s*0(?:\.0+)?\s*\)/i.test(value);
-  if (transparent(getComputedStyle(face).backgroundColor)) face.style.backgroundColor = paper;
+  const contrastState = value => {
+    if (!value || value === "transparent" || /rgba\(\s*\d+\s*,\s*\d+\s*,\s*\d+\s*,\s*0(?:\.0+)?\s*\)/i.test(value)) return "missing";
+    const channels = value.match(/[\d.]+/g)?.slice(0,3).map(Number);
+    if (!channels || channels.length !== 3) return "missing";
+    const luminance = channels.map(channel => {
+      const normalized = channel / 255;
+      return normalized <= .04045 ? normalized / 12.92 : ((normalized + .055) / 1.055) ** 2.4;
+    });
+    return .2126*luminance[0] + .7152*luminance[1] + .0722*luminance[2] > .46 ? "light" : "dark";
+  };
+  if (contrastState(getComputedStyle(face).backgroundColor) !== "dark") face.style.backgroundColor = paper;
   const title = face.querySelector("[data-editorial-crystal-title]");
   if (title) {
     title.style.color = "#ffffff";
     title.style.webkitTextFillColor = "#ffffff";
     title.style.backgroundColor = "transparent";
   }
-  if (transparent(getComputedStyle(face).backgroundColor)) {
-    face.style.backgroundColor = paper;
+  if (contrastState(getComputedStyle(face).backgroundColor) !== "dark") {
     if (title) {
-      title.style.color = ink;
-      title.style.webkitTextFillColor = ink;
       title.style.backgroundColor = paper;
+      if (contrastState(getComputedStyle(title).backgroundColor) !== "dark") {
+        const fallbackInk = "#173a59";
+        title.style.color = fallbackInk;
+        title.style.webkitTextFillColor = fallbackInk;
+      }
     }
   }
 }
