@@ -331,6 +331,27 @@ function removeHeading() {
   return {applied:removed,message:removed ? "已删除指定标题或空框。可用 Ctrl+Z 撤销。" : "编辑器未接受删除，请重新点击该标题或空框。"};
 }
 
+function ensureCrystalContrast(face,paper,ink) {
+  if (!face) return;
+  const transparent = value => !value || value === "transparent" ||
+    /rgba\(\s*\d+\s*,\s*\d+\s*,\s*\d+\s*,\s*0(?:\.0+)?\s*\)/i.test(value);
+  if (transparent(getComputedStyle(face).backgroundColor)) face.style.backgroundColor = paper;
+  const title = face.querySelector("[data-editorial-crystal-title]");
+  if (title) {
+    title.style.color = "#ffffff";
+    title.style.webkitTextFillColor = "#ffffff";
+    title.style.backgroundColor = "transparent";
+  }
+  if (transparent(getComputedStyle(face).backgroundColor)) {
+    face.style.backgroundColor = paper;
+    if (title) {
+      title.style.color = ink;
+      title.style.webkitTextFillColor = ink;
+      title.style.backgroundColor = paper;
+    }
+  }
+}
+
 function apply(template, selectionOnly = false, spacing) {
   const report = (applied,messageText) => {
 
@@ -426,6 +447,7 @@ function apply(template, selectionOnly = false, spacing) {
         nextFace.querySelector("[data-editorial-crystal-title]").replaceWith(title);
         existingFace.setAttribute("style",nextFace.getAttribute("style"));
         existingFace.replaceChildren(...nextFace.childNodes);
+        ensureCrystalContrast(existingFace,draft.paper,draft.ink);
         if (layout) {
           layout.dataset.editorialCrystalLayout = "true";
           layout.style.backgroundColor = "transparent";
@@ -516,9 +538,8 @@ function apply(template, selectionOnly = false, spacing) {
     }
     if (draft.design === "crystal" && inserted) {
       const face = inserted.matches(crystalFaceSelector) ? inserted : inserted.querySelector(crystalFaceSelector);
-      if (face && !face.style.backgroundColor) {
-        face.style.backgroundColor = draft.paper;
-        face.style.color = draft.ink;
+      if (face) {
+        ensureCrystalContrast(face,draft.paper,draft.ink);
         notifyHeadingEdit(editable,"formatBlock");
       }
     }
